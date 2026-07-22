@@ -1,9 +1,10 @@
+import json
 import time
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from sqlalchemy import and_, or_, select
-from sqlalchemy.exc import DBAPIError, OperationalError, ProgrammingError
+from sqlalchemy import String, and_, cast, or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -86,17 +87,34 @@ def search_knowledge_documents(
 
     try:
         if storage_mode == "pgvector":
-            matches = _search_with_pgvector(
-                db,
-                query_embedding=query_embedding,
-                top_k=limit,
-                category=category,
-                subcategory=subcategory,
-                safety_level=safety_level,
-                age_months=age_months,
-            )
+            try:
+                matches = _search_with_pgvector(
+                    db,
+                    query_embedding=query_embedding,
+                    top_k=limit,
+                    category=category,
+                    subcategory=subcategory,
+                    safety_level=safety_level,
+                    age_months=age_months,
+                )
+            except (SQLAlchemyError, TypeError, ValueError) as exc:
+                logger.warning(
+                    "pgvector search failed; falling back to in-process search: %s",
+                    exc,
+                )
+                configure_embedding_storage(False)
+                storage_mode = "jsonb"
+                matches = _search_in_process(
+                    db,
+                    query_embedding=query_embedding,
+                    top_k=limit,
+                    category=category,
+                    subcategory=subcategory,
+                    safety_level=safety_level,
+                    age_months=age_months,
+                )
         else:
-            matches = _search_with_json_fallback(
+            matches = _search_in_process(
                 db,
                 query_embedding=query_embedding,
                 top_k=limit,
@@ -105,21 +123,8 @@ def search_knowledge_documents(
                 safety_level=safety_level,
                 age_months=age_months,
             )
-    except (OperationalError, ProgrammingError, DBAPIError) as exc:
-        if storage_mode != "pgvector":
-            raise RagSearchError("Knowledge search failed") from exc
-        logger.warning("pgvector search failed; falling back to in-process search: %s", exc)
-        configure_embedding_storage(False)
-        storage_mode = "jsonb"
-        matches = _search_with_json_fallback(
-            db,
-            query_embedding=query_embedding,
-            top_k=limit,
-            category=category,
-            subcategory=subcategory,
-            safety_level=safety_level,
-            age_months=age_months,
-        )
+    except (SQLAlchemyError, TypeError, ValueError) as exc:
+        raise RagSearchError("Knowledge search failed") from exc
 
     latency_ms = int((time.perf_counter() - started) * 1000)
     scores = [match.similarity_score for match in matches]
@@ -173,7 +178,7 @@ def _search_with_pgvector(
     return [_row_to_match(document, float(similarity)) for document, similarity in rows]
 
 
-def _search_with_json_fallback(
+def _search_in_process(
     db: Session,
     *,
     query_embedding: list[float],
@@ -183,16 +188,18 @@ def _search_with_json_fallback(
     safety_level: str | None,
     age_months: int | None,
 ) -> list[RagSearchMatch]:
+    """Score embeddings in Python. Works for both pgvector and JSONB storage."""
+    vector_text = cast(KnowledgeEmbedding.vector, String).label("vector_text")
     stmt = (
-        select(KnowledgeDocument, KnowledgeEmbedding)
+        select(KnowledgeDocument, vector_text)
         .join(KnowledgeEmbedding, KnowledgeEmbedding.document_id == KnowledgeDocument.id)
         .where(KnowledgeEmbedding.vector.is_not(None))
     )
     stmt = _apply_document_filters(stmt, category, subcategory, safety_level, age_months)
 
     scored: list[RagSearchMatch] = []
-    for document, embedding in db.execute(stmt).all():
-        vector = _vector_as_list(embedding.vector)
+    for document, raw_vector in db.execute(stmt).all():
+        vector = _vector_as_list(raw_vector)
         if vector is None:
             continue
         similarity = _cosine_similarity(query_embedding, vector)
@@ -207,6 +214,17 @@ def _vector_as_list(vector: Any) -> list[float] | None:
         return None
     if isinstance(vector, list):
         return [float(value) for value in vector]
+    if isinstance(vector, str):
+        text = vector.strip()
+        if not text:
+            return None
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            return None
+        if isinstance(parsed, list):
+            return [float(value) for value in parsed]
+        return None
     if hasattr(vector, "tolist"):
         return [float(value) for value in vector.tolist()]
     return None

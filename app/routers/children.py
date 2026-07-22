@@ -91,11 +91,6 @@ def get_child_top_of_mind(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),
         ) from exc
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Top-of-mind search is temporarily unavailable",
-        ) from exc
 
     return TopOfMindResponse(
         child_id=result.child_id,
