@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     postgres_user: str = "parentpal"
     postgres_password: str = "parentpal"
     postgres_db: str = "parentpal"
+    postgres_ssl_mode: str | None = None
 
     jwt_secret_key: str = Field(
         default="change-me-in-production-use-a-long-random-secret",
@@ -48,6 +49,7 @@ class Settings(BaseSettings):
     rag_generation_enabled: bool = True
     top_of_mind_top_k: int = 3
     top_of_mind_min_score: float | None = None
+    initial_admin_email: str | None = None
 
     @computed_field  # type: ignore[prop-decorator]
     @property

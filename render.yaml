@@ -44,3 +44,5 @@ services:
         sync: false
       - key: OPENAI_API_KEY
         sync: false
+      - key: INITIAL_ADMIN_EMAIL
+        sync: false

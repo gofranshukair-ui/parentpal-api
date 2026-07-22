@@ -43,3 +43,13 @@ def authenticate_user(db: Session, email: str, password: str) -> User | None:
     if not user.is_active:
         return None
     return user
+
+
+def bootstrap_initial_admin(db: Session, email: str) -> bool:
+    """Promote a registered user to admin when INITIAL_ADMIN_EMAIL is set."""
+    user = get_user_by_email(db, email)
+    if user is None or user.is_admin:
+        return False
+    user.is_admin = True
+    db.commit()
+    return True

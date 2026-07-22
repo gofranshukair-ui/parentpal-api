@@ -10,6 +10,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.core.config import get_settings
 from app.db.database import SessionLocal
 from app.db.types import detect_embedding_storage
+from app.services.auth_service import bootstrap_initial_admin
 from app.routers import admin_knowledge, admin_ui, auth, children, guidance, health, rag, sos
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -17,9 +18,12 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
     db = SessionLocal()
     try:
         detect_embedding_storage(db)
+        if settings.initial_admin_email:
+            bootstrap_initial_admin(db, settings.initial_admin_email)
     finally:
         db.close()
     yield
