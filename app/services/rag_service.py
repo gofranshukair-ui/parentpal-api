@@ -3,11 +3,16 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from sqlalchemy import and_, or_, select
+from sqlalchemy.exc import DBAPIError, OperationalError, ProgrammingError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.logging import get_guidance_logger
-from app.db.types import detect_embedding_storage, embedding_storage_uses_pgvector
+from app.db.types import (
+    configure_embedding_storage,
+    detect_embedding_storage,
+    embedding_storage_uses_pgvector,
+)
 from app.models.knowledge import KnowledgeDocument, KnowledgeEmbedding
 from app.services.embedding_service import (
     EmbeddingServiceError,
@@ -79,17 +84,33 @@ def search_knowledge_documents(
 
     storage_mode: StorageMode = "pgvector" if embedding_storage_uses_pgvector() else "jsonb"
 
-    if storage_mode == "pgvector":
-        matches = _search_with_pgvector(
-            db,
-            query_embedding=query_embedding,
-            top_k=limit,
-            category=category,
-            subcategory=subcategory,
-            safety_level=safety_level,
-            age_months=age_months,
-        )
-    else:
+    try:
+        if storage_mode == "pgvector":
+            matches = _search_with_pgvector(
+                db,
+                query_embedding=query_embedding,
+                top_k=limit,
+                category=category,
+                subcategory=subcategory,
+                safety_level=safety_level,
+                age_months=age_months,
+            )
+        else:
+            matches = _search_with_json_fallback(
+                db,
+                query_embedding=query_embedding,
+                top_k=limit,
+                category=category,
+                subcategory=subcategory,
+                safety_level=safety_level,
+                age_months=age_months,
+            )
+    except (OperationalError, ProgrammingError, DBAPIError) as exc:
+        if storage_mode != "pgvector":
+            raise RagSearchError("Knowledge search failed") from exc
+        logger.warning("pgvector search failed; falling back to in-process search: %s", exc)
+        configure_embedding_storage(False)
+        storage_mode = "jsonb"
         matches = _search_with_json_fallback(
             db,
             query_embedding=query_embedding,
@@ -171,14 +192,24 @@ def _search_with_json_fallback(
 
     scored: list[RagSearchMatch] = []
     for document, embedding in db.execute(stmt).all():
-        vector = embedding.vector
-        if not isinstance(vector, list):
+        vector = _vector_as_list(embedding.vector)
+        if vector is None:
             continue
         similarity = _cosine_similarity(query_embedding, vector)
         scored.append(_row_to_match(document, similarity))
 
     scored.sort(key=lambda match: match.similarity_score, reverse=True)
     return scored[:top_k]
+
+
+def _vector_as_list(vector: Any) -> list[float] | None:
+    if vector is None:
+        return None
+    if isinstance(vector, list):
+        return [float(value) for value in vector]
+    if hasattr(vector, "tolist"):
+        return [float(value) for value in vector.tolist()]
+    return None
 
 
 def _apply_document_filters(
