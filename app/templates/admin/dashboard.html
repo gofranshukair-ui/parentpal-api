@@ -1,0 +1,24 @@
+{% extends "admin/base.html" %}
+{% block title %}Dashboard — ParentPal Curator{% endblock %}
+{% block content %}
+<h1>Knowledge Base Dashboard</h1>
+<div class="grid">
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.total_documents }}</div>
+        <div class="stat-label">Total documents</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.documents_with_embeddings }}</div>
+        <div class="stat-label">With embeddings</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.documents_missing_embeddings }}</div>
+        <div class="stat-label">Missing embeddings</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.storage_mode }}</div>
+        <div class="stat-label">Vector storage</div>
+    </div>
+</div>
+<p class="muted">Use the navigation above to ingest content, manage documents, or test RAG search.</p>
+{% endblock %}

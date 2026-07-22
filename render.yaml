@@ -1,0 +1,46 @@
+# Render Blueprint — ParentPal API + PostgreSQL
+# Deploy: connect this repo at https://dashboard.render.com/blueprints
+# Then set JWT_SECRET_KEY and OPENAI_API_KEY in the API service dashboard.
+
+databases:
+  - name: parentpal-db
+    plan: free
+    databaseName: parentpal
+    user: parentpal
+
+services:
+  - type: web
+    name: parentpal-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    dockerCommand: sh scripts/start-production.sh
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: POSTGRES_HOST
+        fromDatabase:
+          name: parentpal-db
+          property: host
+      - key: POSTGRES_PORT
+        fromDatabase:
+          name: parentpal-db
+          property: port
+      - key: POSTGRES_USER
+        fromDatabase:
+          name: parentpal-db
+          property: user
+      - key: POSTGRES_PASSWORD
+        fromDatabase:
+          name: parentpal-db
+          property: password
+      - key: POSTGRES_DB
+        fromDatabase:
+          name: parentpal-db
+          property: database
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false

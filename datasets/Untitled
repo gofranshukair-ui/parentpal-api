@@ -1,0 +1,1 @@
+python scripts/ingest_knowledge.py datasets/sos_guidance_sample.jsonl

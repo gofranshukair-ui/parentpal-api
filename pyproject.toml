@@ -1,0 +1,10 @@
+[project]
+name = "parentpal-api"
+version = "0.1.0"
+description = "FastAPI backend for ParentPal"
+requires-python = ">=3.12,<3.14"
+readme = "README.md"
+
+[tool.pytest.ini_options]
+testpaths = ["app/tests"]
+pythonpath = ["."]

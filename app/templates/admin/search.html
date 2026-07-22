@@ -1,0 +1,70 @@
+{% extends "admin/base.html" %}
+{% block title %}Search Playground — ParentPal Curator{% endblock %}
+{% block content %}
+<h1>RAG Search Playground</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<form method="post" action="/admin/search" class="card">
+    <label>Query<textarea name="query" rows="3" required>{{ query }}</textarea></label>
+    <div class="grid two-col">
+        <label>Category<input name="category" value="{{ category }}" placeholder="child_development"></label>
+        <label>Subcategory<input name="subcategory" value="{{ subcategory }}" placeholder="sleep"></label>
+        <label>Safety level<input name="safety_level" value="{{ safety_level }}" placeholder="general"></label>
+        <label>Top K<input type="number" name="top_k" min="1" max="20" value="{{ top_k }}"></label>
+    </div>
+    <label class="checkbox"><input type="checkbox" name="generate_answer"> Also generate grounded answer</label>
+    <button type="submit">Search</button>
+</form>
+
+{% if search_result %}
+<section class="card">
+    <h2>Retrieval results</h2>
+    <p class="muted">
+        {{ search_result.metrics.match_count }} match(es) ·
+        {{ search_result.metrics.latency_ms }} ms ·
+        storage: {{ search_result.metrics.storage_mode }}
+        {% if search_result.metrics.max_score is not none %}
+        · top score: {{ "%.3f"|format(search_result.metrics.max_score) }}
+        {% endif %}
+    </p>
+    <table>
+        <thead>
+            <tr>
+                <th>Score</th>
+                <th>Title</th>
+                <th>Category</th>
+                <th>Safety</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for match in search_result.matches %}
+            <tr>
+                <td>{{ "%.3f"|format(match.similarity_score) }}</td>
+                <td>{{ match.title }}</td>
+                <td>{{ match.category }}/{{ match.subcategory }}</td>
+                <td>{{ match.safety_level }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4">No matches.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% endif %}
+
+{% if answer_result %}
+<section class="card">
+    <h2>Generated answer {% if answer_result.low_confidence %}(low confidence){% endif %}</h2>
+    <p>{{ answer_result.answer_summary }}</p>
+    {% if answer_result.key_points %}
+    <h3>Key points</h3>
+    <ul>
+        {% for point in answer_result.key_points %}
+        <li>{{ point }}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+    <p class="muted">{{ answer_result.disclaimer }}</p>
+</section>
+{% endif %}
+{% endblock %}

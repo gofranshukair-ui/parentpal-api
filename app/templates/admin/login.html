@@ -1,0 +1,16 @@
+{% extends "admin/base.html" %}
+{% block title %}Login — ParentPal Curator{% endblock %}
+{% block content %}
+<section class="card narrow">
+    <h1>Curator Login</h1>
+    <p class="muted">Admin accounts only. Use your ParentPal credentials.</p>
+    {% if error %}
+    <p class="error">{{ error }}</p>
+    {% endif %}
+    <form method="post" action="/admin/login">
+        <label>Email<input type="email" name="email" required></label>
+        <label>Password<input type="password" name="password" required></label>
+        <button type="submit">Sign in</button>
+    </form>
+</section>
+{% endblock %}

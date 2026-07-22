@@ -1,0 +1,31 @@
+{% extends "admin/base.html" %}
+{% block title %}Ingest — ParentPal Curator{% endblock %}
+{% block content %}
+<h1>Ingest Knowledge</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if success %}<p class="success">{{ success }}</p>{% endif %}
+
+<section class="card">
+    <h2>Add single document</h2>
+    <form method="post" action="/admin/ingest/document">
+        <label>Category<input name="category" required placeholder="child_development"></label>
+        <label>Subcategory<input name="subcategory" required placeholder="sleep"></label>
+        <label>Title<input name="title" required></label>
+        <label>Content<textarea name="content" rows="5" required></textarea></label>
+        <label>Source name<input name="source_name" required></label>
+        <label>Source URL<input name="source_url" required placeholder="https://example.com"></label>
+        <label>Safety level<input name="safety_level" required placeholder="general"></label>
+        <label>Age min (months)<input name="age_min_months" type="number" min="0" max="216" placeholder="optional"></label>
+        <label>Age max (months)<input name="age_max_months" type="number" min="0" max="216" placeholder="optional"></label>
+        <button type="submit">Create document</button>
+    </form>
+</section>
+
+<section class="card">
+    <h2>Upload JSONL file</h2>
+    <form method="post" action="/admin/ingest/jsonl" enctype="multipart/form-data">
+        <label>JSONL file<input type="file" name="file" accept=".jsonl,.json" required></label>
+        <button type="submit">Upload and ingest</button>
+    </form>
+</section>
+{% endblock %}
