@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user
+from app.core.logging import get_guidance_logger
 from app.db.database import get_db
 from app.models.user import User
 from app.schemas.child import (
@@ -29,6 +30,7 @@ from app.services.rag_service import RagSearchError
 from app.services.top_of_mind_service import get_top_of_mind
 
 router = APIRouter(prefix="/children", tags=["children"])
+logger = get_guidance_logger()
 
 
 @router.post("", response_model=ChildProfileResponse, status_code=status.HTTP_201_CREATED)
@@ -90,6 +92,12 @@ def get_child_top_of_mind(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),
+        ) from exc
+    except Exception as exc:
+        logger.exception("Top-of-mind failed for child_id=%s", child_id)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Top-of-mind failed: {exc}",
         ) from exc
 
     return TopOfMindResponse(

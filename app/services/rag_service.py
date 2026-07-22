@@ -82,49 +82,26 @@ def search_knowledge_documents(
         query_embedding = generate_embedding(query)
     except (EmbeddingServiceError, OpenAIServiceError) as exc:
         raise RagSearchError("Unable to generate query embedding") from exc
+    except Exception as exc:
+        logger.exception("Unexpected embedding generation failure")
+        raise RagSearchError(f"Unable to generate query embedding: {exc}") from exc
 
-    storage_mode: StorageMode = "pgvector" if embedding_storage_uses_pgvector() else "jsonb"
-
+    # Use in-process search for reliability on managed Postgres (Render, etc.).
+    # pgvector SQL is skipped until the host vector index is verified stable.
+    storage_mode: StorageMode = "jsonb"
     try:
-        if storage_mode == "pgvector":
-            try:
-                matches = _search_with_pgvector(
-                    db,
-                    query_embedding=query_embedding,
-                    top_k=limit,
-                    category=category,
-                    subcategory=subcategory,
-                    safety_level=safety_level,
-                    age_months=age_months,
-                )
-            except (SQLAlchemyError, TypeError, ValueError) as exc:
-                logger.warning(
-                    "pgvector search failed; falling back to in-process search: %s",
-                    exc,
-                )
-                configure_embedding_storage(False)
-                storage_mode = "jsonb"
-                matches = _search_in_process(
-                    db,
-                    query_embedding=query_embedding,
-                    top_k=limit,
-                    category=category,
-                    subcategory=subcategory,
-                    safety_level=safety_level,
-                    age_months=age_months,
-                )
-        else:
-            matches = _search_in_process(
-                db,
-                query_embedding=query_embedding,
-                top_k=limit,
-                category=category,
-                subcategory=subcategory,
-                safety_level=safety_level,
-                age_months=age_months,
-            )
-    except (SQLAlchemyError, TypeError, ValueError) as exc:
-        raise RagSearchError("Knowledge search failed") from exc
+        matches = _search_in_process(
+            db,
+            query_embedding=query_embedding,
+            top_k=limit,
+            category=category,
+            subcategory=subcategory,
+            safety_level=safety_level,
+            age_months=age_months,
+        )
+    except Exception as exc:
+        logger.exception("Knowledge search failed")
+        raise RagSearchError(f"Knowledge search failed: {exc}") from exc
 
     latency_ms = int((time.perf_counter() - started) * 1000)
     scores = [match.similarity_score for match in matches]

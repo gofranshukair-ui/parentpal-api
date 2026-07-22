@@ -60,13 +60,11 @@ def test_build_document_embedding_text() -> None:
     assert "Age range: 12-36 months" in text
 
 
-@patch("app.services.rag_service._search_with_pgvector")
+@patch("app.services.rag_service._search_in_process")
 @patch("app.services.rag_service.generate_embedding", return_value=[0.1, 0.2, 0.3])
-@patch("app.services.rag_service.embedding_storage_uses_pgvector", return_value=True)
 @patch("app.services.rag_service.detect_embedding_storage", return_value=False)
-def test_search_knowledge_documents_uses_pgvector(
+def test_search_knowledge_documents_uses_in_process_search(
     _mock_detect: object,
-    _mock_pgvector: object,
     _mock_embed: object,
     mock_search: object,
     db_session,
@@ -85,7 +83,7 @@ def test_search_knowledge_documents_uses_pgvector(
     assert len(result.matches) == 1
     assert result.matches[0].similarity_score == 0.91
     assert result.metrics.match_count == 1
-    assert result.metrics.storage_mode == "pgvector"
+    assert result.metrics.storage_mode == "jsonb"
     mock_search.assert_called_once()
 
 
