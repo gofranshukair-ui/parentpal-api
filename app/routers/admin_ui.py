@@ -161,6 +161,7 @@ def admin_ingest_document(
     source_name: str = Form(...),
     source_url: str = Form(...),
     safety_level: str = Form(...),
+    content_type: str = Form("top_of_mind"),
     age_min_months: str = Form(""),
     age_max_months: str = Form(""),
 ) -> RedirectResponse | HTMLResponse:
@@ -178,6 +179,7 @@ def admin_ingest_document(
             source_name=source_name,
             source_url=source_url,
             safety_level=safety_level,
+            content_type=content_type,  # type: ignore[arg-type]
             age_min_months=min_age,
             age_max_months=max_age,
         )

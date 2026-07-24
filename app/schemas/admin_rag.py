@@ -20,6 +20,7 @@ class KnowledgeDocumentListItemResponse(BaseModel):
     safety_level: str
     source_name: str
     has_embedding: bool
+    content_type: str
     age_min_months: int | None = None
     age_max_months: int | None = None
 

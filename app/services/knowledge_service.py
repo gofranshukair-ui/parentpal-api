@@ -39,6 +39,7 @@ class KnowledgeDocumentListItem:
     has_embedding: bool
     age_min_months: int | None
     age_max_months: int | None
+    content_type: str
 
 
 @dataclass(frozen=True)
@@ -112,6 +113,7 @@ def list_documents(
             has_embedding=document.id in embedded_ids,
             age_min_months=document.age_min_months,
             age_max_months=document.age_max_months,
+            content_type=document.content_type,
         )
         for document in documents
     ]
@@ -133,6 +135,7 @@ def create_document(db: Session, record: KnowledgeDocumentIngestRecord) -> Knowl
         source_name=record.source_name,
         source_url=str(record.source_url),
         safety_level=record.safety_level,
+        content_type=record.content_type,
         age_min_months=record.age_min_months,
         age_max_months=record.age_max_months,
     )

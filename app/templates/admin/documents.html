@@ -21,6 +21,7 @@
             <th>Title</th>
             <th>Category</th>
             <th>Subcategory</th>
+            <th>Content type</th>
             <th>Safety</th>
             <th>Age range</th>
             <th>Embedded</th>
@@ -34,6 +35,7 @@
             <td>{{ doc.title }}</td>
             <td>{{ doc.category }}</td>
             <td>{{ doc.subcategory }}</td>
+            <td>{{ doc.content_type }}</td>
             <td>{{ doc.safety_level }}</td>
             <td>{% if doc.age_min_months is not none and doc.age_max_months is not none %}{{ doc.age_min_months }}-{{ doc.age_max_months }} mo{% else %}All ages{% endif %}</td>
             <td>{{ "Yes" if doc.has_embedding else "No" }}</td>
@@ -44,7 +46,7 @@
             </td>
         </tr>
         {% else %}
-        <tr><td colspan="8">No documents found.</td></tr>
+        <tr><td colspan="9">No documents found.</td></tr>
         {% endfor %}
     </tbody>
 </table>

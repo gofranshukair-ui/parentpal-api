@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     rag_generation_enabled: bool = True
     top_of_mind_top_k: int = 3
     top_of_mind_min_score: float | None = None
+    top_of_mind_skills_top_k: int = 3
     initial_admin_email: str | None = None
 
     @computed_field  # type: ignore[prop-decorator]

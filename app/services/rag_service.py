@@ -3,7 +3,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from sqlalchemy import String, and_, cast, or_, select
+from sqlalchemy import String, cast, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -20,6 +20,7 @@ from app.services.embedding_service import (
     _cosine_similarity,
     generate_embedding,
 )
+from app.services.knowledge_filters import age_range_matches
 from app.services.openai_service import OpenAIServiceError
 
 logger = get_guidance_logger()
@@ -72,6 +73,7 @@ def search_knowledge_documents(
     subcategory: str | None = None,
     safety_level: str | None = None,
     age_months: int | None = None,
+    content_type: str | None = None,
 ) -> RagSearchResult:
     settings = get_settings()
     limit = top_k or settings.rag_default_top_k
@@ -98,6 +100,7 @@ def search_knowledge_documents(
             subcategory=subcategory,
             safety_level=safety_level,
             age_months=age_months,
+            content_type=content_type,
         )
     except Exception as exc:
         logger.exception("Knowledge search failed")
@@ -149,7 +152,9 @@ def _search_with_pgvector(
         .join(KnowledgeEmbedding, KnowledgeEmbedding.document_id == KnowledgeDocument.id)
         .where(KnowledgeEmbedding.vector.is_not(None))
     )
-    stmt = _apply_document_filters(stmt, category, subcategory, safety_level, age_months)
+    stmt = _apply_document_filters(
+        stmt, category, subcategory, safety_level, age_months, None
+    )
     stmt = stmt.order_by(distance_expr.asc()).limit(top_k)
     rows = db.execute(stmt).all()
     return [_row_to_match(document, float(similarity)) for document, similarity in rows]
@@ -164,6 +169,7 @@ def _search_in_process(
     subcategory: str | None,
     safety_level: str | None,
     age_months: int | None,
+    content_type: str | None = None,
 ) -> list[RagSearchMatch]:
     """Score embeddings in Python. Works for both pgvector and JSONB storage."""
     vector_text = cast(KnowledgeEmbedding.vector, String).label("vector_text")
@@ -172,7 +178,9 @@ def _search_in_process(
         .join(KnowledgeEmbedding, KnowledgeEmbedding.document_id == KnowledgeDocument.id)
         .where(KnowledgeEmbedding.vector.is_not(None))
     )
-    stmt = _apply_document_filters(stmt, category, subcategory, safety_level, age_months)
+    stmt = _apply_document_filters(
+        stmt, category, subcategory, safety_level, age_months, content_type
+    )
 
     scored: list[RagSearchMatch] = []
     for document, raw_vector in db.execute(stmt).all():
@@ -213,6 +221,7 @@ def _apply_document_filters(
     subcategory: str | None,
     safety_level: str | None,
     age_months: int | None,
+    content_type: str | None = None,
 ):
     if category:
         stmt = stmt.where(KnowledgeDocument.category == category)
@@ -220,25 +229,11 @@ def _apply_document_filters(
         stmt = stmt.where(KnowledgeDocument.subcategory == subcategory)
     if safety_level:
         stmt = stmt.where(KnowledgeDocument.safety_level == safety_level)
+    if content_type:
+        stmt = stmt.where(KnowledgeDocument.content_type == content_type)
     if age_months is not None:
-        stmt = stmt.where(_age_range_matches(KnowledgeDocument, age_months))
+        stmt = stmt.where(age_range_matches(KnowledgeDocument, age_months))
     return stmt
-
-
-def _age_range_matches(document_model, age_months: int):
-    """Match universal docs (no range) or docs whose range includes age_months."""
-    return or_(
-        and_(
-            document_model.age_min_months.is_(None),
-            document_model.age_max_months.is_(None),
-        ),
-        and_(
-            document_model.age_min_months.is_not(None),
-            document_model.age_max_months.is_not(None),
-            document_model.age_min_months <= age_months,
-            document_model.age_max_months >= age_months,
-        ),
-    )
 
 
 def _row_to_match(document: KnowledgeDocument, similarity_score: float) -> RagSearchMatch:

@@ -170,7 +170,17 @@ For admin playground and future guidance integration, `generate_rag_answer()` re
 
 ### Top-of-mind (`GET /api/v1/children/{id}/top-of-mind`)
 
-Home-screen cards for a child's current age stage. The service builds a semantic retrieval query from `age_months`, a stage label (`infant`, `toddler`, `preschooler`, `school_age`), and optional `development_focus_areas`, then searches `child_development` documents with `safety_level=general` and **structured age filtering** (`age_min_months` / `age_max_months` on each document). Documents without an age range match all ages; ranged documents must include the child's age in months. Returns RAG-backed cards only — no LLM summarization step.
+Home-screen development snapshot for a child's current age stage. The service returns three sections:
+
+| Section | Source | Retrieval |
+|---------|--------|-----------|
+| **Skills mastered** | Curated milestone documents | DB filter: `content_type=skill_mastered` + age range includes child's age |
+| **Skills working on** | Curated milestone documents | DB filter: `content_type=skill_working_on` + age range |
+| **Top of mind articles** | Curated article documents | RAG search scoped to `content_type=top_of_mind` |
+
+Skills use deterministic DB lookup (not RAG). Articles use semantic retrieval from a query built from `age_months`, a stage label (`infant`, `toddler`, `preschooler`, `school_age`), and optional `development_focus_areas`. All sections filter `child_development` documents with `safety_level=general` and structured age filtering (`age_min_months` / `age_max_months`). Documents without an age range match all ages; ranged documents must include the child's age in months. Article retrieval has no LLM summarization step.
+
+Knowledge documents carry a `content_type` field (`skill_mastered`, `skill_working_on`, `top_of_mind`) set at ingest time. Milestone data lives in `datasets/development_milestones.jsonl`.
 
 ---
 
@@ -239,7 +249,7 @@ Interactive documentation: `/docs` (Swagger), `/redoc`
 | `POST` | `/api/v1/children` | JWT | Create child profile |
 | `GET` | `/api/v1/children` | JWT | List user's children |
 | `GET` | `/api/v1/children/{id}` | JWT | Get one profile |
-| `GET` | `/api/v1/children/{id}/top-of-mind` | JWT | Age-stage RAG cards for home screen |
+| `GET` | `/api/v1/children/{id}/top-of-mind` | JWT | Three-section age-stage snapshot (skills + RAG articles) |
 | `PATCH` | `/api/v1/children/{id}` | JWT | Partial update |
 | `DELETE` | `/api/v1/children/{id}` | JWT | Delete profile |
 

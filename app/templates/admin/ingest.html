@@ -15,6 +15,13 @@
         <label>Source name<input name="source_name" required></label>
         <label>Source URL<input name="source_url" required placeholder="https://example.com"></label>
         <label>Safety level<input name="safety_level" required placeholder="general"></label>
+        <label>Content type
+            <select name="content_type">
+                <option value="top_of_mind">top_of_mind (article)</option>
+                <option value="skill_mastered">skill_mastered</option>
+                <option value="skill_working_on">skill_working_on</option>
+            </select>
+        </label>
         <label>Age min (months)<input name="age_min_months" type="number" min="0" max="216" placeholder="optional"></label>
         <label>Age max (months)<input name="age_max_months" type="number" min="0" max="216" placeholder="optional"></label>
         <button type="submit">Create document</button>

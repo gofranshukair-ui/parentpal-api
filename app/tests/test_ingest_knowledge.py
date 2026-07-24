@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from app.models.knowledge import CONTENT_TYPE_SKILL_MASTERED, KnowledgeDocument
 from app.services.knowledge_service import KnowledgeIngestError, ingest_jsonl_content
 
 SAMPLE_RECORD = {
@@ -41,3 +42,24 @@ def test_ingest_jsonl_content_with_age_range(db_session) -> None:
     content = json.dumps(payload)
     inserted = ingest_jsonl_content(db_session, content)
     assert inserted == 1
+
+
+def test_ingest_jsonl_content_with_content_type(db_session) -> None:
+    payload = {
+        **SAMPLE_RECORD,
+        "content_type": CONTENT_TYPE_SKILL_MASTERED,
+        "age_min_months": 12,
+        "age_max_months": 36,
+    }
+    content = json.dumps(payload)
+    inserted = ingest_jsonl_content(db_session, content)
+    assert inserted == 1
+    document = db_session.query(KnowledgeDocument).one()
+    assert document.content_type == CONTENT_TYPE_SKILL_MASTERED
+
+
+def test_ingest_jsonl_content_invalid_content_type(db_session) -> None:
+    payload = {**SAMPLE_RECORD, "content_type": "invalid_type"}
+    content = json.dumps(payload)
+    with pytest.raises(KnowledgeIngestError):
+        ingest_jsonl_content(db_session, content)

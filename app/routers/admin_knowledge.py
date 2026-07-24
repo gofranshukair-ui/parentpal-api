@@ -89,6 +89,7 @@ def admin_create_document(
         safety_level=document.safety_level,
         source_name=document.source_name,
         has_embedding=False,
+        content_type=document.content_type,
         age_min_months=document.age_min_months,
         age_max_months=document.age_max_months,
     )

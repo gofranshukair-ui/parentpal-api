@@ -10,7 +10,7 @@ from app.core.config import get_settings
 from app.db.base import Base
 from app.db.database import get_db
 from app.main import app
-from app.models import ChildProfile, Conversation, SosGuidanceRequest, User  # noqa: F401
+from app.models import ChildProfile, Conversation, KnowledgeDocument, SosGuidanceRequest, User  # noqa: F401
 
 TEST_DATABASE_URL = "sqlite://"
 

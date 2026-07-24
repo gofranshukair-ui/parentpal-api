@@ -15,6 +15,7 @@ from app.schemas.child import (
 from app.schemas.rag import RagSearchMetricsResponse
 from app.schemas.top_of_mind import (
     AgeStageResponse,
+    DevelopmentSkillResponse,
     TopOfMindCardResponse,
     TopOfMindResponse,
 )
@@ -104,8 +105,13 @@ def get_child_top_of_mind(
         child_id=result.child_id,
         child_name=result.child_name,
         age_stage=AgeStageResponse(**result.age_stage.__dict__),
-        query=result.query,
-        cards=[TopOfMindCardResponse(**card.__dict__) for card in result.cards],
+        mastered_skills=[
+            DevelopmentSkillResponse(**skill.__dict__) for skill in result.mastered_skills
+        ],
+        working_on_skills=[
+            DevelopmentSkillResponse(**skill.__dict__) for skill in result.working_on_skills
+        ],
+        articles=[TopOfMindCardResponse(**card.__dict__) for card in result.articles],
         message=result.message,
         disclaimer=result.disclaimer,
         metrics=RagSearchMetricsResponse(**result.metrics.__dict__),
